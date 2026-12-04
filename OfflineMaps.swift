@@ -1,0 +1,54 @@
+import XCTest
+
+final class OfflineMaps: XCTestCase {
+    let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+
+    func control(_ labels: [String], timeout: TimeInterval = 10) throws -> XCUIElement {
+        let query = maps.descendants(matching: .any).matching(NSPredicate(format: "label IN[c] %@", labels))
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let item = query.allElementsBoundByIndex.first(where: { $0.isHittable }) { return item }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        } while Date() < deadline
+        throw NSError(domain: "OfflineMaps", code: 1, userInfo: [NSLocalizedDescriptionKey: labels.joined(separator: " / ")])
+    }
+
+    override func tearDown() {
+        let attachment = XCTAttachment(string: maps.debugDescription)
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        super.tearDown()
+    }
+
+    func testDownloadAndRoute() throws {
+        XCUIDevice.shared.press(.home)
+        maps.launch()
+        for label in ["Continuer", "Autoriser lorsque l’app est active", "Continue"] {
+            if let button = try? control([label], timeout: 2) { button.tap() }
+        }
+        let search = maps.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 12))
+        search.tap()
+        search.typeText("Strasbourg\n")
+        try control(["Strasbourg"]).tap()
+        if let more = try? control(["Plus", "More"], timeout: 2),
+           (try? control(["Télécharger", "Download"], timeout: 1)) == nil { more.tap() }
+        try control(["Télécharger", "Télécharger le plan", "Download", "Download Map"]).tap()
+        try control(["Télécharger", "Download"]).tap()
+        // Stop if the downloaded map or the offline-only setting cannot be verified.
+        try control(["Compte", "Account", "Profil"]).tap()
+        try control(["Plans hors ligne", "Offline Maps"]).tap()
+        _ = try control(["Strasbourg"], timeout: 120)
+        let toggle = maps.switches.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "uniquement", "Only Use Offline")).firstMatch
+        XCTAssertTrue(toggle.exists)
+        if toggle.value as? String != "1" { toggle.tap() }
+        XCTAssertEqual(toggle.value as? String, "1")
+        let route = try XCTUnwrap(URL(string: "https://maps.apple.com/?saddr=Gare+de+Strasbourg&daddr=Place+Kleber,Strasbourg&dirflg=w"))
+        XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").open(route)
+        _ = try control(["Aller", "Go", "Démarrer"], timeout: 30)
+        let proof = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        proof.name = "itineraire-mode-plans-hors-ligne"
+        proof.lifetime = .keepAlways
+        add(proof)
+    }
+}

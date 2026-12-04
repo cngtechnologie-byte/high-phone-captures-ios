@@ -1,4 +1,4 @@
-name: Capture iOS
+name: Plans hors ligne sur iPhone 17 Pro
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -13,12 +13,13 @@ jobs:
         run: |
           set -eu
           unzip -q capture-ios-test.zip
+          cp OfflineMaps.swift Tests/
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
           python3 - <<'PY'
           import json, subprocess, os
           devices = json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
-          version, device = max(((tuple(map(int,r.split('.iOS-')[1].split('-'))),d) for r,g in devices.items() if '.iOS-' in r for d in g if d['name'].startswith('iPhone')),key=lambda x:x[0])
+          version, device = max(((tuple(map(int,r.split('.iOS-')[1].split('-'))),d) for r,g in devices.items() if '.iOS-' in r for d in g if d['name']=='iPhone 17 Pro'),key=lambda x:x[0])
           with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVICE='+device['udid'],file=f)
           with open('provenance.txt','w') as f: print(device['name'], 'iOS', '.'.join(map(str,version)), 'simulateur Xcode', file=f)
           PY
@@ -26,12 +27,17 @@ jobs:
         run: |
           set -eu
           xcrun simctl bootstatus "$DEVICE" -b
-          xcodebuild test -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -only-testing:CaptureTests/OfflineMaps/testDownloadAndRoute -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO
           xcrun xcresulttool export attachments --path run.xcresult --output-path captures
           cp provenance.txt captures/
           test -n "$(find captures -iname '*.png' -print -quit)"
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: selecteur-pdf-iphone
-          path: captures/
+          name: plans-hors-ligne-17-pro
+          path: |
+            captures/
+            run.xcresult/
+            provenance.txt
           retention-days: 1
+
