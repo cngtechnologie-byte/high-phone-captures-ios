@@ -36,7 +36,16 @@ final class OfflineMaps: XCTestCase {
         if let more = try? control(["Plus", "More"], timeout: 2),
            (try? control(["Télécharger", "Download"], timeout: 1)) == nil { more.tap() }
         try control(["Télécharger", "Télécharger le plan", "Download", "Download Map"]).tap()
-        try control(["Télécharger", "Download"]).tap()
+        let selector = maps.otherElements["OfflineRegionSelector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 20))
+        let download = maps.buttons.matching(identifier: "Download").firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: 15))
+        download.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: selector)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 30), .completed)
+        for label in ["Fermer", "Terminé", "Close", "Done"] {
+            if let close = try? control([label], timeout: 1) { close.tap(); break }
+        }
         // Stop if the downloaded map or the offline-only setting cannot be verified.
         try control(["Compte", "Account", "Profil"]).tap()
         try control(["Plans hors ligne", "Offline Maps"]).tap()
