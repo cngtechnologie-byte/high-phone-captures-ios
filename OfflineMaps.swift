@@ -7,7 +7,7 @@ final class OfflineMaps: XCTestCase {
         let query = maps.descendants(matching: .any).matching(NSPredicate(format: "label IN[c] %@", labels))
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            if let item = query.allElementsBoundByIndex.first(where: { $0.isHittable }) { return item }
+            if let item = query.allElementsBoundByIndex.first(where: { $0.isHittable && !$0.frame.isEmpty }) { return item }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         } while Date() < deadline
         throw NSError(domain: "OfflineMaps", code: 1, userInfo: [NSLocalizedDescriptionKey: labels.joined(separator: " / ")])
@@ -30,7 +30,9 @@ final class OfflineMaps: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 12))
         search.tap()
         search.typeText("Strasbourg\n")
-        try control(["Strasbourg"]).tap()
+        if (try? control(["Télécharger", "Download"], timeout: 5)) == nil {
+            try control(["Strasbourg"]).tap()
+        }
         if let more = try? control(["Plus", "More"], timeout: 2),
            (try? control(["Télécharger", "Download"], timeout: 1)) == nil { more.tap() }
         try control(["Télécharger", "Télécharger le plan", "Download", "Download Map"]).tap()
