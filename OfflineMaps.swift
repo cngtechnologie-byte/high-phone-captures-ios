@@ -23,7 +23,7 @@ final class OfflineMaps: XCTestCase {
     func testDownloadAndRoute() throws {
         XCUIDevice.shared.press(.home)
         maps.launch()
-        for label in ["Continuer", "Autoriser lorsque l’app est active", "Continue"] {
+        for label in ["Continuer", "Autoriser lorsque l’app est active", "Continue", "Plus tard", "Not Now"] {
             if let button = try? control([label], timeout: 2) { button.tap() }
         }
         let search = maps.searchFields.firstMatch
