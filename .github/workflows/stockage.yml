@@ -1,0 +1,95 @@
+name: Mesure du déchargement
+on: [workflow_dispatch, push]
+permissions:
+  contents: read
+jobs:
+  stockage:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer le test isolé
+        run: |
+          unzip -q capture-ios-test.zip
+          brew list xcodegen >/dev/null || brew install xcodegen
+          # Les actions vidéo de la suite PDF concernent un autre scénario.
+          sed -i '' '/      preActions:/,$d' project.yml
+          cat > Tests/Storage.swift <<'SWIFT'
+          import XCTest
+          final class Storage: XCTestCase {
+              func testOffload() throws {
+                  let app = XCUIApplication()
+                  app.launch()
+                  let prefs = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+                  prefs.launch()
+                  func evidence(_ stage: String) {
+                      for attachment in [XCTAttachment(screenshot: prefs.screenshot()), XCTAttachment(string: prefs.debugDescription)] {
+                          attachment.name = stage
+                          attachment.lifetime = .keepAlways
+                          add(attachment)
+                      }
+                  }
+                  func find(_ name: String) -> XCUIElement? {
+                      let item = prefs.staticTexts[name].firstMatch
+                      for _ in 0..<8 {
+                          if item.waitForExistence(timeout: 1), item.isHittable { return item }
+                          prefs.swipeUp()
+                      }
+                      return nil
+                  }
+                  for label in ["General", "iPhone Storage", "CapturePDF"] {
+                      evidence("avant " + label)
+                      try XCTUnwrap(find(label), "Entrée inaccessible : " + label).tap()
+                  }
+                  evidence("Taille de l’app et documents avant")
+                  try XCTUnwrap(find("Offload App"), "Commande inaccessible").tap()
+                  let confirm = prefs.sheets.buttons["Offload App"].firstMatch
+                  if confirm.waitForExistence(timeout: 3) { confirm.tap() }
+                  let reinstall = prefs.buttons["Reinstall App"].firstMatch
+                  XCTAssertTrue(reinstall.waitForExistence(timeout: 20))
+                  evidence("Après la tentative de déchargement")
+                  if reinstall.exists {
+                      reinstall.tap()
+                      let restored = prefs.buttons["Offload App"].firstMatch.waitForExistence(timeout: 20)
+                      evidence("Après la tentative de réinstallation")
+                      XCTAssertTrue(restored, "Réinstallation non confirmée")
+                  }
+              }
+          }
+          SWIFT
+          xcodegen generate
+          mkdir preuves
+          xcrun simctl list devices available -j > preuves/inventaire.json
+          python3 - <<'PY' > modeles.tsv
+          import json
+          devices = json.load(open("preuves/inventaire.json"))["devices"]
+          seen = set()
+          for runtime in sorted((r for r in devices if ".iOS-" in r), key=lambda r: tuple(map(int,r.split(".iOS-")[1].split("-"))), reverse=True):
+              for device in devices[runtime]:
+                  name = device["name"]
+                  if name.startswith("iPhone") and name not in seen:
+                      print(device["udid"], name, runtime, sep="\t")
+                      seen.add(name)
+          PY
+          test -s modeles.tsv
+      - name: Examiner Réglages pour chaque modèle disponible
+        run: |
+          while IFS=$'\t' read -r device model runtime; do
+            folder="preuves/$model"
+            mkdir -p "$folder"
+            echo "$model $runtime $device" > "$folder/provenance.txt"
+            if xcodebuild test -scheme CapturePDF -only-testing:CaptureTests/Storage/testOffload -destination "id=$device" -parallel-testing-enabled NO -testLanguage en -testRegion US -resultBundlePath "$RUNNER_TEMP/$device.xcresult" CODE_SIGNING_ALLOWED=NO > "$folder/test.log" 2>&1; then
+              echo réussi > "$folder/statut.txt"
+            else
+              echo incomplet > "$folder/statut.txt"
+            fi
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$device.xcresult" --output-path "$folder" || true
+            xcrun simctl shutdown "$device" || true
+          done < modeles.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stockage-par-modele
+          path: preuves/
+      - name: Signaler les essais incomplets
+        run: '! grep -l incomplet preuves/*/statut.txt'
