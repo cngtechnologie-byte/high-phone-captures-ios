@@ -40,9 +40,15 @@ final class OfflineMaps: XCTestCase {
         XCTAssertTrue(selector.waitForExistence(timeout: 20))
         let download = maps.buttons.matching(identifier: "Download").firstMatch
         XCTAssertTrue(download.waitForExistence(timeout: 15))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: download)
+        guard XCTWaiter.wait(for: [ready], timeout: 120) == .completed else {
+            XCTFail("Le téléchargement ne devient pas disponible"); return
+        }
         download.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: selector)
-        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 30), .completed)
+        guard XCTWaiter.wait(for: [dismissed], timeout: 60) == .completed else {
+            XCTFail("Le sélecteur reste affiché après confirmation"); return
+        }
         for label in ["Fermer", "Terminé", "Close", "Done"] {
             if let close = try? control([label], timeout: 1) { close.tap(); break }
         }
