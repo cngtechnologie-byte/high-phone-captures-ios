@@ -47,7 +47,9 @@ final class OfflineMaps: XCTestCase {
             if let close = try? control([label], timeout: 1) { close.tap(); break }
         }
         // Stop if the downloaded map or the offline-only setting cannot be verified.
-        try control(["Compte", "Account", "Profil"]).tap()
+        let profile = maps.buttons["userProfileButton"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 20))
+        profile.tap()
         try control(["Plans hors ligne", "Offline Maps"]).tap()
         _ = try control(["Strasbourg"], timeout: 120)
         let toggle = maps.switches.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "uniquement", "Only Use Offline")).firstMatch
