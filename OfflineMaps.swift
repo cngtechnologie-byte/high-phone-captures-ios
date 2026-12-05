@@ -58,8 +58,12 @@ final class OfflineMaps: XCTestCase {
         profile.tap()
         try control(["Plans hors ligne", "Offline Maps"]).tap()
         _ = try control(["Strasbourg"], timeout: 120)
-        let toggle = maps.switches.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "uniquement", "Only Use Offline")).firstMatch
-        XCTAssertTrue(toggle.exists)
+        let toggle = maps.cells.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Utiliser les plans hors ligne uniquement")).firstMatch
+        let available = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: toggle)
+        guard XCTWaiter.wait(for: [available], timeout: 900) == .completed else {
+            XCTFail("Téléchargement inachevé ou réglage hors ligne indisponible")
+            return
+        }
         if toggle.value as? String != "1" { toggle.tap() }
         XCTAssertEqual(toggle.value as? String, "1")
         let route = try XCTUnwrap(URL(string: "https://maps.apple.com/?saddr=Gare+de+Strasbourg&daddr=Place+Kleber,Strasbourg&dirflg=w"))
