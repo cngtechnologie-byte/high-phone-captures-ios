@@ -64,10 +64,15 @@ final class OfflineMaps: XCTestCase {
             XCTFail("Téléchargement inachevé ou réglage hors ligne indisponible")
             return
         }
-        if toggle.value as? String != "1" { toggle.tap() }
-        XCTAssertEqual(toggle.value as? String, "1")
+        if toggle.value as? String != "1" {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        let active = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
+        guard XCTWaiter.wait(for: [active], timeout: 15) == .completed else {
+            XCTFail("Le mode hors ligne reste désactivé"); return
+        }
         let route = try XCTUnwrap(URL(string: "https://maps.apple.com/?saddr=Gare+de+Strasbourg&daddr=Place+Kleber,Strasbourg&dirflg=w"))
-        XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").open(route)
+        maps.open(route)
         _ = try control(["Aller", "Go", "Démarrer"], timeout: 30)
         let proof = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         proof.name = "itineraire-mode-plans-hors-ligne"
