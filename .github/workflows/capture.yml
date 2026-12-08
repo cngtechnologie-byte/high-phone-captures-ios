@@ -1,4 +1,4 @@
-name: Plans hors ligne sur iPhone 17 Pro
+name: Billet local sur iPhone 17 Pro
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -13,7 +13,15 @@ jobs:
         run: |
           set -eu
           unzip -q capture-ios-test.zip
-          cp OfflineMaps.swift Tests/
+          cp LocalTicket.swift Tests/
+          python3 - <<'PY'
+          from pathlib import Path
+          script = Path("session.sh")
+          text = script.read_text()
+          target = '  cp App/Devis-exemple.pdf "$group/File Provider Storage/Justificatif.pdf"'
+          assert target in text
+          script.write_text(text.replace(target, '  cp Billet-temoin.pdf "$group/File Provider Storage/Billet-temoin.pdf"'))
+          PY
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
           python3 - <<'PY'
@@ -23,19 +31,19 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVICE='+device['udid'],file=f)
           with open('provenance.txt','w') as f: print(device['name'], 'iOS', '.'.join(map(str,version)), 'simulateur Xcode', file=f)
           PY
-      - name: Photographier le sélecteur système
+      - name: Ouvrir la réservation dans Fichiers
         run: |
           set -eu
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl privacy "$DEVICE" grant location com.apple.Maps
-          xcodebuild test -only-testing:CaptureTests/OfflineMaps/testDownloadAndRoute -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -only-testing:CaptureTests/LocalTicket/testOpenLocalTicket -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO
           xcrun xcresulttool export attachments --path run.xcresult --output-path captures
           cp provenance.txt captures/
           test -n "$(find captures -iname '*.png' -print -quit)"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: plans-hors-ligne-17-pro
+          name: billet-local-17-pro
           path: |
             captures/
             run.xcresult/
