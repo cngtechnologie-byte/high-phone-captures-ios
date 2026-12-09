@@ -1,4 +1,5 @@
 import XCTest
+import Vision
 
 final class LocalTicket: XCTestCase {
     let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
@@ -20,7 +21,25 @@ final class LocalTicket: XCTestCase {
             return
         }
         ticket.tap()
-        sleep(3)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(35)
+        var verified = false
+        repeat {
+            if springboard.alerts.firstMatch.exists {
+                let dismiss = springboard.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don’t Allow Once", "Refuser", "Ne pas autoriser"])).firstMatch
+                if dismiss.isHittable { dismiss.tap() }
+            }
+            let screenshot = XCUIScreen.main.screenshot()
+            guard let image = screenshot.image.cgImage else { continue }
+            let request = VNRecognizeTextRequest()
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            if request.results?.contains(where: { $0.topCandidates(1).first?.string.contains("STR824") == true }) == true {
+                verified = true
+                break
+            }
+            sleep(1)
+        } while Date() < deadline
+        XCTAssertTrue(verified, "La référence STR824 doit être lisible dans le document ouvert")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "billet-ouvert-verifier-reference-STR824"
         shot.lifetime = .keepAlways
