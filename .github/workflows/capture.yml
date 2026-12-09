@@ -35,7 +35,6 @@ jobs:
         run: |
           set -eu
           xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl privacy "$DEVICE" grant location com.apple.Maps
           xcodebuild test -only-testing:CaptureTests/LocalTicket/testOpenLocalTicket -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO
           xcrun xcresulttool export attachments --path run.xcresult --output-path captures
           cp provenance.txt captures/
