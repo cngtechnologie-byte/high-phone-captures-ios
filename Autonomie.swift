@@ -21,13 +21,18 @@ final class Autonomie: XCTestCase {
         proof("accueil",app)
         app.activate()
         proof("safari",app)
-        field.tap()
+        field.doubleTap()
         sleep(1)
-        field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:3)+"55")
+        field.typeText("55")
+        if field.value as? String != "55" {
+            field.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+            field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:8)+"55")
+        }
         proof("saisie",app)
         app.coordinate(withNormalizedOffset:CGVector(dx:0.1,dy:0.2)).tap()
         proof("resultat",app)
-        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '30 points'")).firstMatch.exists)
+        XCTAssertEqual(field.value as? String, "55")
+        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH '30 points' OR value BEGINSWITH '30 points'")).firstMatch.exists)
     }
     func testDevis() {
         let app = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")
