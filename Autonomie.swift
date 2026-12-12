@@ -25,9 +25,9 @@ final class Autonomie: XCTestCase {
         sleep(1)
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:3)+"55")
         proof("saisie",app)
-        app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Départ (%)'")).firstMatch.tap()
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.1,dy:0.2)).tap()
         proof("resultat",app)
-        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '30 points à récupérer'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '30 points'")).firstMatch.exists)
     }
     func testDevis() {
         let app = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")

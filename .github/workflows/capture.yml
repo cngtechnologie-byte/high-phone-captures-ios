@@ -23,7 +23,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVICE='+device['udid'],file=f)
           with open('provenance.txt','w') as f: print(device['name'], 'iOS', '.'.join(map(str,version)), 'simulateur Xcode', file=f)
           PY
-      - name: Ouvrir la réservation dans Fichiers
+      - name: Tester Safari et le PDF
         run: |
           set -eu
           xcrun simctl bootstatus "$DEVICE" -b
