@@ -35,7 +35,7 @@ jobs:
           xcodebuild test -only-testing:CaptureTests/Autonomie -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO || status=$?
           xcrun xcresulttool export attachments --path run.xcresult --output-path captures
           cp provenance.txt captures/
-          exit "$status"
+          test "$status" = 0
           test -n "$(find captures -iname '*.png' -print -quit)"
       - if: always()
         uses: actions/upload-artifact@v4

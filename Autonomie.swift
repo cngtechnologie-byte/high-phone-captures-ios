@@ -9,47 +9,39 @@ final class Autonomie: XCTestCase {
         add(shot)
         print(name, String(app.debugDescription.prefix(12000)))
     }
-    func testBattery() {
-        let app = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        XCUIDevice.shared.press(.home)
-        sleep(2)
-        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
-        app.launch()
-        proof("reglages", app)
-        let battery = app.descendants(matching: .any).matching(NSPredicate(format:"label IN %@", ["Batterie","Battery"])).firstMatch
-        for _ in 0..<4 {
-            if battery.exists && battery.isHittable { break }
-            app.swipeUp()
-        }
-        guard battery.exists && battery.isHittable else { XCTFail("Batterie absente"); return }
-        battery.tap()
-        proof("batterie", app)
-        let usage = app.descendants(matching: .any).matching(NSPredicate(format:"label CONTAINS[c] 'utilisation de la batterie' OR label CONTAINS[c] 'View All Battery Usage'")).firstMatch
-        guard usage.exists && usage.isHittable else { XCTFail("Historique absent"); return }
-        usage.tap()
-        proof("historique", app)
-    }
     func testCalculator() {
         XCUIDevice.shared.press(.home)
         sleep(2)
         let app = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")
         XCUIDevice.shared.system.open(URL(string:"https://mon.high-phone.info/guides/charge/autonomie-week-end/#calcul")!)
+        let field = app.textFields.matching(NSPredicate(format:"label BEGINSWITH 'Consommation par jour'")).firstMatch
+        guard field.waitForExistence(timeout:60) else { proof("absent",app); XCTFail(); return }
         sleep(4)
-        for label in ["Continuer","Continue","Refuser"] {
-            let button = app.buttons[label].firstMatch
-            if button.exists && button.isHittable { button.tap(); sleep(1) }
-        }
-        proof("safari", app)
-        let field = app.webViews.textFields.firstMatch
-        guard field.waitForExistence(timeout:8) else { XCTFail("Champ absent"); return }
+        XCUIDevice.shared.press(.home)
+        proof("accueil",app)
+        app.activate()
+        proof("safari",app)
         field.tap()
+        sleep(1)
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:3)+"55")
         proof("saisie",app)
-        for label in ["OK","Done","TerminÃ©"] {
-            let button = app.buttons[label].firstMatch
-            if button.exists && button.isHittable { button.tap(); break }
-        }
+        app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Départ (%)'")).firstMatch.tap()
         proof("resultat",app)
-        XCTAssertTrue(app.webViews.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '30 points Ã  rÃ©cupÃ©rer'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '30 points à récupérer'")).firstMatch.exists)
+    }
+    func testDevis() {
+        let app = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")
+        XCUIDevice.shared.system.open(URL(string:"https://mon.high-phone.info/guide-assets/assets/atelier-devis/devis-verrouille.pdf")!)
+        let field = app.secureTextFields.firstMatch
+        guard field.waitForExistence(timeout:45) else { proof("aucun-champ",app); XCTFail(); return }
+        XCUIDevice.shared.press(.home)
+        proof("accueil-devis",app)
+        app.activate()
+        proof("verrou",app)
+        field.tap()
+        field.typeText("Cadran-24\n")
+        sleep(3)
+        proof("ouvert",app)
+        XCTAssertFalse(field.exists)
     }
 }
