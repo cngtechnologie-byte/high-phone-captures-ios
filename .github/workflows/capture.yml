@@ -1,4 +1,4 @@
-name: Autonomie sur iPhone 17 Pro
+name: Etapes sur iPhone 17 Pro
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
         run: |
           set -eu
           unzip -q capture-ios-test.zip
-          cp Autonomie.swift Tests/
+          cp Etapes.swift Tests/
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
           python3 - <<'PY'
@@ -23,7 +23,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVICE='+device['udid'],file=f)
           with open('provenance.txt','w') as f: print(device['name'], 'iOS', '.'.join(map(str,version)), 'simulateur Xcode', file=f)
           PY
-      - name: Tester Safari et le PDF
+      - name: Tester les trois destinations
         run: |
           set -eu
           xcrun simctl bootstatus "$DEVICE" -b
@@ -31,8 +31,10 @@ jobs:
           xcrun simctl spawn "$DEVICE" defaults write NSGlobalDomain AppleLocale fr_FR
           xcrun simctl shutdown "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl privacy "$DEVICE" grant location com.apple.Maps
+          xcrun simctl location "$DEVICE" set 48.5832,7.7730
           status=0
-          xcodebuild test -only-testing:CaptureTests/Autonomie -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO || status=$?
+          xcodebuild test -only-testing:CaptureTests/Etapes -scheme CapturePDF -destination "id=$DEVICE" -parallel-testing-enabled NO -testLanguage fr -testRegion FR -resultBundlePath run.xcresult CODE_SIGNING_ALLOWED=NO || status=$?
           xcrun xcresulttool export attachments --path run.xcresult --output-path captures
           cp provenance.txt captures/
           test "$status" = 0
@@ -40,7 +42,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: autonomie-17-pro
+          name: etapes-17-pro
           path: |
             captures/
             run.xcresult/

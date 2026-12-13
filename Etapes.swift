@@ -1,0 +1,27 @@
+import XCTest
+final class Etapes: XCTestCase {
+    let maps = XCUIApplication(bundleIdentifier:"com.apple.Maps")
+    func record(_ name:String) {
+        sleep(3)
+        let a = XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+        a.name = name
+        let b = XCTAttachment(string:maps.debugDescription)
+        for x in [a,b] { x.lifetime = .keepAlways; add(x) }
+    }
+    func testStops() {
+        maps.launch()
+        sleep(4)
+        for label in ["Continuer","Continue","Autoriser lorsque l?app est active","Plus tard","OK"] {
+            let item = maps.buttons[label].firstMatch
+            if item.exists && item.isHittable { item.tap(); sleep(2) }
+        }
+        let url = "https://maps.apple.com/directions?destination=Obernai%2CFrance&waypoint=Gare%20de%20Strasbourg%2CFrance&waypoint=Molsheim%2CFrance&mode=driving"
+        XCUIDevice.shared.system.open(URL(string:url)!)
+        sleep(12)
+        record("ordre")
+        let start = maps.buttons.matching(NSPredicate(format:"label BEGINSWITH[c] 'Go' OR label BEGINSWITH[c] 'Aller' OR label BEGINSWITH[c] 'Demarrer'")).firstMatch
+        guard start.waitForExistence(timeout:20) else {record("diagnostic"); XCTFail("No route");return}
+        start.tap()
+        record("guidage")
+    }
+}
