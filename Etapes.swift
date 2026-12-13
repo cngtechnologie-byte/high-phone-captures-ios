@@ -18,10 +18,18 @@ final class Etapes: XCTestCase {
         let url = "https://maps.apple.com/directions?destination=Obernai%2CFrance&waypoint=Gare%20de%20Strasbourg%2CFrance&waypoint=Molsheim%2CFrance&mode=driving"
         XCUIDevice.shared.system.open(URL(string:url)!)
         sleep(12)
+        let warning = maps.buttons["OK"].firstMatch
+        if warning.waitForExistence(timeout:8) { warning.tap() }
+        sleep(5)
         record("ordre")
-        let start = maps.buttons.matching(NSPredicate(format:"label BEGINSWITH[c] 'Go' OR label BEGINSWITH[c] 'Aller' OR label BEGINSWITH[c] 'Demarrer'")).firstMatch
+        let sheet = maps.coordinate(withNormalizedOffset:CGVector(dx:0.51,dy:0.48))
+        sheet.press(forDuration:0.15,thenDragTo:maps.coordinate(withNormalizedOffset:CGVector(dx:0.51,dy:0.1)))
+        record("trajets")
+        let start = maps.buttons.matching(NSPredicate(format:"label BEGINSWITH[c] 'Go' OR label BEGINSWITH[c] 'Aller' OR label BEGINSWITH[cd] 'Demarrer' OR label BEGINSWITH[c] 'Start' OR label BEGINSWITH[c] 'En route' OR label BEGINSWITH[c] 'C’est parti'")).firstMatch
         guard start.waitForExistence(timeout:20) else {record("diagnostic"); XCTFail("No route");return}
         start.tap()
+        sleep(5)
+        if warning.exists && warning.isHittable {warning.tap()}
         record("guidage")
     }
 }
