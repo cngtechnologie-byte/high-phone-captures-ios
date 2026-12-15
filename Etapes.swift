@@ -34,7 +34,7 @@ final class Etapes: XCTestCase {
         record("trajets")
         let start = maps.buttons.matching(NSPredicate(format:"label BEGINSWITH[c] 'Go' OR label BEGINSWITH[c] 'Aller' OR label BEGINSWITH[cd] 'Demarrer' OR label BEGINSWITH[c] 'Start' OR label BEGINSWITH[c] 'En route' OR label BEGINSWITH[c] 'C’est parti'")).firstMatch
         if !start.waitForExistence(timeout:5) {
-            maps.coordinate(withNormalizedOffset:CGVector(dx:0.7,dy:0.85)).swipeUp()
+            maps.coordinate(withNormalizedOffset:CGVector(dx:0.7,dy:0.85)).press(forDuration:0.1,thenDragTo:maps.coordinate(withNormalizedOffset:CGVector(dx:0.7,dy:0.23)))
             record("options")
         }
         guard start.waitForExistence(timeout:10) else {record("diagnostic"); XCTFail("No route");return}
@@ -44,3 +44,4 @@ final class Etapes: XCTestCase {
         record("guidage")
     }
 }
+
